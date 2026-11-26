@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="서울의 주변 공원을 찾고 날씨와 혼잡도로 방문하기 좋은 시간대를 확인하세요.">
+  <title>동네 야외활동 시간대 추천 서비스</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap brand"><span class="brand-mark" aria-hidden="true">✳</span>동네 야외활동</div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">동네 야외활동<br>시간대 추천 서비스</h1>
+        <p>가까운 공원을 고르고, 날씨와 혼잡도를 보고 나갈 시간을 정하세요.</p>
+      </div>
+      <div class="location-field">
+        <label for="neighborhood">동네 선택</label>
+        <select id="neighborhood" disabled></select>
+      </div>
+    </section>
+    <section class="explore" aria-labelledby="parks-title">
+      <div class="park-panel">
+        <div class="panel-heading">
+          <h2 id="parks-title">주변 공원</h2>
+          <p id="park-list-status" role="status">공원을 불러오는 중이에요.</p>
+        </div>
+        <div id="park-list" class="park-list"></div>
+      </div>
+      <div class="map-panel">
+        <div id="map" aria-label="주변 공원 위치 지도"></div>
+        <p id="map-status" role="status">지도를 불러오는 중이에요.</p>
+      </div>
+    </section>
+    <section id="details" class="details" aria-labelledby="park-name" hidden>
+      <div class="detail-header">
+        <div>
+          <h2 id="park-name"></h2>
+          <p id="park-address"></p>
+        </div>
+        <div id="crowd-status" class="crowd-status" role="status"></div>
+      </div>
+      <div class="section-title">
+        <h3>추천 방문 시간</h3>
+        <span>오늘 · 내일</span>
+      </div>
+      <p id="weather-status" role="status"></p>
+      <button class="retry" id="retry-weather" type="button" hidden>날씨 다시 불러오기</button>
+      <div class="recommendations" id="recommendations"></div>
+      <details id="hourly" hidden>
+        <summary>시간대별 날씨와 혼잡도 전망</summary>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">시간</th><th scope="col">기온</th><th scope="col">강수확률</th><th scope="col">풍속</th><th scope="col">혼잡도 전망</th></tr></thead>
+            <tbody id="hourly-rows"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <noscript>공원과 날씨를 보려면 브라우저에서 JavaScript를 활성화해 주세요.</noscript>
+  </main>
+  <footer class="wrap sources">
+    <span>데이터 출처</span>
+    <a href="https://data.seoul.go.kr/dataList/OA-394/S/1/datasetView.do">서울시 주요 공원현황</a>
+    <a href="https://data.seoul.go.kr/dataList/OA-21778/A/1/datasetView.do">서울시 실시간 인구데이터</a>
+    <a href="https://open-meteo.com/">Open-Meteo</a>
+  </footer>
+</body>
+</html>
