@@ -5,7 +5,7 @@ const neighborhoodsByDistrict = new Map();
 
 const elements = Object.fromEntries([
   'district', 'neighborhood', 'use-location', 'pick-map', 'location-status',
-  'park-list', 'park-list-status', 'map', 'map-status', 'details',
+  'park-list', 'park-list-status', 'crowd-filter', 'map', 'map-status', 'details',
   'park-name', 'park-address', 'crowd-status', 'weather-status', 'retry-weather',
   'recommendations', 'hourly', 'hourly-rows'
 ].map(id => [id, document.getElementById(id)]));
@@ -116,10 +116,14 @@ function useCurrentLocation() {
 }
 
 function updateParks() {
-  visibleParks = parkData.map(park => ({ ...park, distance: estimateDistance(origin, park) }))
+  const filter = elements['crowd-filter'].querySelector('[aria-pressed="true"]').dataset.crowd;
+  const matchingParks = parkData.filter(park => filter === 'all' || Boolean(park.crowdArea) === (filter === 'provided'));
+  visibleParks = matchingParks.map(park => ({ ...park, distance: estimateDistance(origin, park) }))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, 6);
-  elements['park-list-status'].textContent = origin.name + '에서 가까운 순 · 직선거리';
+  elements['park-list-status'].textContent = visibleParks.length
+    ? origin.name + '에서 가까운 순 · 직선거리'
+    : '이 필터에 해당하는 공원이 없어요.';
   elements['park-list'].replaceChildren(...visibleParks.map(park => {
     const button = element('button', '', 'park-option');
     button.type = 'button';
@@ -128,15 +132,24 @@ function updateParks() {
     const distance = park.distance < 1
       ? Math.round(park.distance * 1000) + ' m'
       : park.distance.toFixed(1) + ' km';
-    info.append(element('strong', park.name), element('small', park.address));
+    const badge = element('span', park.crowdArea ? '혼잡도 제공' : '혼잡도 미제공', 'crowd-badge');
+    badge.classList.toggle('crowd-badge-available', Boolean(park.crowdArea));
+    info.append(element('strong', park.name), element('small', park.address), badge);
     button.append(info, element('span', distance, 'distance'));
     button.addEventListener('click', () => selectPark(park));
     return button;
   }));
   const previous = selectedPark?.id;
   const nextPark = visibleParks.find(park => park.id === previous) || visibleParks[0];
-  if (nextPark && nextPark.id !== previous) selectPark(nextPark);
-  else if (selectedPark) markSelection();
+  if (!nextPark) {
+    latestRequest?.abort();
+    selectedPark = undefined;
+    elements.details.hidden = true;
+  } else if (nextPark.id !== previous) {
+    selectPark(nextPark);
+  } else {
+    markSelection();
+  }
   drawMarkers();
 }
 
@@ -152,7 +165,7 @@ function markSelection() {
 }
 
 function drawMarkers() {
-  if (!map || !visibleParks.length) return;
+  if (!map || !parkData.length) return;
   elements['pick-map'].disabled = false;
   for (const marker of markers) marker.overlay.remove();
   originMarker?.remove();
@@ -168,7 +181,7 @@ function drawMarkers() {
     button.addEventListener('click', () => selectPark(park));
     return { park, button, overlay: map.add(park, button) };
   });
-  map.fit([origin, ...visibleParks]);
+  if (visibleParks.length) map.fit([origin, ...visibleParks]);
   if (selectedPark) markSelection();
 }
 
@@ -361,6 +374,13 @@ elements.district.addEventListener('change', () => {
   pickNeighborhood();
 });
 elements.neighborhood.addEventListener('change', pickNeighborhood);
+elements['crowd-filter'].addEventListener('click', event => {
+  const button = event.target.closest('button[data-crowd]');
+  if (!button || button.getAttribute('aria-pressed') === 'true') return;
+  elements['crowd-filter'].querySelector('[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
+  button.setAttribute('aria-pressed', 'true');
+  updateParks();
+});
 elements['use-location'].addEventListener('click', useCurrentLocation);
 elements['pick-map'].addEventListener('click', () => {
   locationRequest++;
@@ -371,6 +391,7 @@ setupMap();
 const neighborhoodRequest = json('/data/neighborhoods.json', AbortSignal.timeout(6000)).catch(() => null);
 Promise.all([json('/data/parks.json', AbortSignal.timeout(6000)), neighborhoodRequest]).then(([parks, neighborhoods]) => {
   parkData = parks;
+  elements['crowd-filter'].disabled = false;
   elements['use-location'].disabled = false;
   if (neighborhoods?.length) {
     setupNeighborhoods(neighborhoods);

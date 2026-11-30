@@ -42,6 +42,14 @@
           <h2 id="parks-title">주변 공원</h2>
           <p id="park-list-status" role="status">공원을 불러오는 중이에요.</p>
         </div>
+        <fieldset id="crowd-filter" class="crowd-filter" disabled>
+          <legend>혼잡도 정보</legend>
+          <div class="filter-options">
+            <button type="button" data-crowd="all" aria-pressed="true">전체</button>
+            <button type="button" data-crowd="provided" aria-pressed="false">제공</button>
+            <button type="button" data-crowd="unavailable" aria-pressed="false">미제공</button>
+          </div>
+        </fieldset>
         <div id="park-list" class="park-list"></div>
       </div>
       <div class="map-panel">
