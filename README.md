@@ -1,6 +1,10 @@
 # 동네 야외활동 시간대 추천 서비스
 
-서울 6개 동네에서 주변 공원을 찾아 오늘과 내일의 방문 시간을 추천합니다. 공원 데이터는 [서울시 주요 공원현황](https://data.seoul.go.kr/dataList/OA-394/S/1/datasetView.do)에서 좌표와 주소가 있는 서울 소재 공원을 추려 사용합니다.
+서울 25개 자치구와 427개 행정동에서 주변 공원을 찾아 오늘과 내일의 방문 시간을 추천합니다. 공원 데이터는 [서울시 주요 공원현황](https://data.seoul.go.kr/dataList/OA-394/S/1/datasetView.do)에서 좌표와 주소가 있는 서울 소재 공원을 추려 사용합니다.
+
+검색 기준은 행정동의 대표점, 지도에서 고른 좌표, 브라우저에서 허용한 현재 위치 중 하나입니다. 공원과의 거리는 기준 위치에서 공원 좌표까지의 직선거리입니다. 현재 위치는 브라우저에서 거리 계산에 사용하며 서버에 저장하지 않습니다.
+
+행정동 대표점은 2026-10-01 기준 [SGIS 행정동 경계](https://sgis.mods.go.kr/)를 가공한 [vuski/admdongkor 데이터](https://github.com/vuski/admdongkor/blob/3bc00489b76696db864bdbea4b19985cdfa8b403/ver20261001/HangJeongDong_ver20261001.geojson)에서 계산했습니다. [데이터 이용 조건](https://github.com/vuski/admdongkor/blob/master/LICENSE-DATA)
 
 ## 로컬 실행
 

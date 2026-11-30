@@ -85,3 +85,50 @@ th { background: var(--light); }
   .detail-header { flex-wrap: wrap; }
 }
 .leaflet-park-label > button { transform: translate(-50%, -100%); }
+
+.location-field {
+  padding: 14px 16px 12px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.location-controls {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(150px, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.location-actions { display: flex; gap: 8px; }
+.location-actions button {
+  border: 1px solid #bfd1c1;
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: #fff;
+  color: var(--deep);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.location-actions button:hover:not(:disabled), .location-actions button[aria-pressed="true"] {
+  background: var(--light);
+  border-color: var(--green);
+}
+.location-actions button:disabled { cursor: default; color: var(--muted); opacity: .65; }
+#location-status { min-height: 18px; margin-top: 8px; color: var(--muted); font-size: .875rem; }
+.origin-pin {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #1761bd;
+  box-shadow: 0 0 0 2px #1761bd;
+  pointer-events: none;
+}
+.leaflet-park-label > .origin-pin { transform: translate(-50%, -50%); }
+.map-picking, .map-picking .leaflet-container { cursor: crosshair !important; }
+@media (max-width: 640px) {
+  .location-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .location-actions { grid-column: 1 / -1; }
+  .location-actions button { flex: 1; padding-inline: 6px; }
+}

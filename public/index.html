@@ -18,10 +18,23 @@
         <h1 id="title">동네 야외활동<br>시간대 추천 서비스</h1>
         <p>가까운 공원을 고르고, 날씨와 혼잡도를 보고 나갈 시간을 정하세요.</p>
       </div>
-      <div class="location-field">
-        <label for="neighborhood">동네 선택</label>
-        <select id="neighborhood" disabled></select>
+    </section>
+    <section class="location-field" aria-label="공원 검색 기준 위치">
+      <div class="location-controls">
+        <div>
+          <label for="district">자치구</label>
+          <select id="district" disabled></select>
+        </div>
+        <div>
+          <label for="neighborhood">행정동</label>
+          <select id="neighborhood" disabled></select>
+        </div>
+        <div class="location-actions">
+          <button id="use-location" type="button" disabled>내 위치 사용</button>
+          <button id="pick-map" type="button" aria-pressed="false" disabled>지도에서 선택</button>
+        </div>
       </div>
+      <p id="location-status" role="status"></p>
     </section>
     <section class="explore" aria-labelledby="parks-title">
       <div class="park-panel">
@@ -68,6 +81,8 @@
     <a href="https://data.seoul.go.kr/dataList/OA-394/S/1/datasetView.do">서울시 주요 공원현황</a>
     <a href="https://data.seoul.go.kr/dataList/OA-21778/A/1/datasetView.do">서울시 실시간 인구데이터</a>
     <a href="https://open-meteo.com/">Open-Meteo</a>
+    <a href="https://sgis.mods.go.kr/">SGIS 행정동 경계</a>
+    <a href="https://github.com/vuski/admdongkor">행정동 경계 가공 데이터</a>
   </footer>
 </body>
 </html>

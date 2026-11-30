@@ -1,16 +1,11 @@
 import { estimateDistance, recommendTimes, seoulNow, timezone, weatherRows } from './recommend.js';
 
-const neighborhoods = [
-  { name: '성동구 성수동', lat: 37.5446, lon: 127.0559 },
-  { name: '영등포구 여의도', lat: 37.5216, lon: 126.9242 },
-  { name: '마포구 상암동', lat: 37.5781, lon: 126.8890 },
-  { name: '광진구 능동', lat: 37.5532, lon: 127.0809 },
-  { name: '용산구 이촌동', lat: 37.5227, lon: 126.9749 },
-  { name: '강북구 번동', lat: 37.6322, lon: 127.0327 }
-];
+const defaultOrigin = { name: '성동구 성수동', lat: 37.5446, lon: 127.0559 };
+const neighborhoodsByDistrict = new Map();
 
 const elements = Object.fromEntries([
-  'neighborhood', 'park-list', 'park-list-status', 'map', 'map-status', 'details',
+  'district', 'neighborhood', 'use-location', 'pick-map', 'location-status',
+  'park-list', 'park-list-status', 'map', 'map-status', 'details',
   'park-name', 'park-address', 'crowd-status', 'weather-status', 'retry-weather',
   'recommendations', 'hourly', 'hourly-rows'
 ].map(id => [id, document.getElementById(id)]));
@@ -21,6 +16,10 @@ let selectedPark;
 let map;
 let markers = [];
 let latestRequest;
+let origin = defaultOrigin;
+let originMarker;
+let pickingMap = false;
+let locationRequest = 0;
 
 async function json(url, signal) {
   const response = await fetch(url, { signal });
@@ -35,12 +34,92 @@ function element(tag, text = '', className = '') {
   return node;
 }
 
+function chooseOrigin(nextOrigin) {
+  locationRequest++;
+  setMapPicking(false);
+  origin = nextOrigin;
+  elements['location-status'].textContent = '검색 기준 · ' + origin.name;
+  updateParks();
+}
+
+function setMapPicking(active) {
+  pickingMap = active;
+  elements['pick-map'].setAttribute('aria-pressed', String(active));
+  elements.map.classList.toggle('map-picking', active);
+  elements['location-status'].textContent = active
+    ? '지도에서 공원을 찾을 기준점을 눌러 주세요.'
+    : '검색 기준 · ' + origin.name;
+}
+
+function chooseCoordinates(lat, lon, name) {
+  if (lat < 37.4 || lat > 37.72 || lon < 126.75 || lon > 127.2) {
+    elements['location-status'].textContent = '서울 인근의 위치를 선택해 주세요.';
+    return;
+  }
+  elements.district.value = '';
+  changeDistrict();
+  chooseOrigin({ name, lat, lon });
+}
+
+function changeDistrict() {
+  const entries = neighborhoodsByDistrict.get(elements.district.value) || [];
+  elements.neighborhood.replaceChildren(...(entries.length
+    ? entries.map(area => new Option(area.name, area.id))
+    : [new Option('행정동 선택', '')]));
+  elements.neighborhood.disabled = entries.length === 0;
+}
+
 function pickNeighborhood() {
-  const origin = neighborhoods[Number(elements.neighborhood.value)];
+  const area = neighborhoodsByDistrict.get(elements.district.value)
+    ?.find(item => item.id === elements.neighborhood.value);
+  if (area) chooseOrigin({ ...area, name: area.district + ' ' + area.name + ' 기준점' });
+}
+
+function setupNeighborhoods(neighborhoods) {
+  for (const area of neighborhoods) {
+    if (!neighborhoodsByDistrict.has(area.district)) neighborhoodsByDistrict.set(area.district, []);
+    neighborhoodsByDistrict.get(area.district).push(area);
+  }
+  const districts = [...neighborhoodsByDistrict.keys()];
+  elements.district.replaceChildren(new Option('자치구 선택', ''), ...districts.map(district => new Option(district, district)));
+  elements.district.value = '성동구';
+  changeDistrict();
+  const seongsu = neighborhoodsByDistrict.get('성동구').filter(area => area.name.startsWith('성수'));
+  const initialArea = seongsu.sort((a, b) => estimateDistance(defaultOrigin, a) - estimateDistance(defaultOrigin, b))[0];
+  if (initialArea) elements.neighborhood.value = initialArea.id;
+  elements.district.disabled = false;
+  pickNeighborhood();
+}
+
+function useCurrentLocation() {
+  if (!navigator.geolocation) {
+    elements['location-status'].textContent = '이 브라우저에서는 현재 위치를 사용할 수 없어요.';
+    return;
+  }
+  setMapPicking(false);
+  elements['use-location'].disabled = true;
+  elements['location-status'].textContent = '현재 위치를 확인 중이에요.';
+  const request = ++locationRequest;
+  const finish = () => {
+    elements['use-location'].disabled = false;
+    return request === locationRequest;
+  };
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    if (finish()) chooseCoordinates(coords.latitude, coords.longitude, '내 현재 위치');
+  }, error => {
+    if (finish()) {
+      elements['location-status'].textContent = error.code === 1
+        ? '위치 권한을 허용하거나 지도에서 직접 위치를 선택해 주세요.'
+        : '현재 위치를 확인하지 못했어요. 지도에서 직접 선택할 수 있어요.';
+    }
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+}
+
+function updateParks() {
   visibleParks = parkData.map(park => ({ ...park, distance: estimateDistance(origin, park) }))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, 6);
-  elements['park-list-status'].textContent = origin.name + ' 기준 직선거리순';
+  elements['park-list-status'].textContent = origin.name + '에서 가까운 순 · 직선거리';
   elements['park-list'].replaceChildren(...visibleParks.map(park => {
     const button = element('button', '', 'park-option');
     button.type = 'button';
@@ -54,8 +133,11 @@ function pickNeighborhood() {
     button.addEventListener('click', () => selectPark(park));
     return button;
   }));
+  const previous = selectedPark?.id;
+  const nextPark = visibleParks.find(park => park.id === previous) || visibleParks[0];
+  if (nextPark && nextPark.id !== previous) selectPark(nextPark);
+  else if (selectedPark) markSelection();
   drawMarkers();
-  if (visibleParks.length) selectPark(visibleParks[0]);
 }
 
 function markSelection() {
@@ -71,14 +153,22 @@ function markSelection() {
 
 function drawMarkers() {
   if (!map || !visibleParks.length) return;
+  elements['pick-map'].disabled = false;
   for (const marker of markers) marker.overlay.remove();
+  originMarker?.remove();
+  const dot = element('span', '', 'origin-pin');
+  dot.setAttribute('role', 'img');
+  dot.setAttribute('aria-label', '공원 검색 기준 위치');
+  dot.title = origin.name;
+  originMarker = map.add(origin, dot);
+  originMarker.setZIndex?.(3);
   markers = visibleParks.map(park => {
     const button = element('button', park.name, 'map-label');
     button.type = 'button';
     button.addEventListener('click', () => selectPark(park));
     return { park, button, overlay: map.add(park, button) };
   });
-  map.fit(visibleParks);
+  map.fit([origin, ...visibleParks]);
   if (selectedPark) markSelection();
 }
 
@@ -117,8 +207,12 @@ async function kakaoMap(key, origin) {
   const point = park => new maps.LatLng(park.lat, park.lon);
   const view = new maps.Map(elements.map, { center: point(origin), level: 6 });
   view.addControl(new maps.ZoomControl(), maps.ControlPosition.RIGHT);
+  maps.event.addListener(view, 'click', event => {
+    if (pickingMap) chooseCoordinates(event.latLng.getLat(), event.latLng.getLng(), '지도에서 선택한 위치');
+  });
   return {
     add(park, button) {
+      button.addEventListener('click', () => maps.event.preventMap());
       const overlay = new maps.CustomOverlay({ map: view, position: point(park), content: button, yAnchor: 1 });
       return { remove: () => overlay.setMap(null), setZIndex: level => overlay.setZIndex(level) };
     },
@@ -141,12 +235,16 @@ async function openStreetMap(origin) {
   const L = window.L;
   const point = park => [park.lat, park.lon];
   const view = L.map(elements.map, { scrollWheelZoom: false }).setView(point(origin), 13);
+  view.on('click', ({ latlng }) => {
+    if (pickingMap) chooseCoordinates(latlng.lat, latlng.lng, '지도에서 선택한 위치');
+  });
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(view);
   return {
     add(park, button) {
+      L.DomEvent.disableClickPropagation(button);
       const icon = L.divIcon({ html: button, className: 'leaflet-park-label', iconSize: [0, 0] });
       const pin = L.marker(point(park), { icon, keyboard: false }).addTo(view);
       return { remove: () => pin.remove(), setZIndex: level => pin.setZIndexOffset(level * 100) };
@@ -158,7 +256,6 @@ async function openStreetMap(origin) {
 }
 
 async function setupMap() {
-  const origin = neighborhoods[Number(elements.neighborhood.value) || 0];
   try {
     const { kakaoKey } = await json('/api/config', AbortSignal.timeout(5000));
     map = await kakaoMap(kakaoKey, origin);
@@ -259,14 +356,28 @@ async function selectPark(park) {
   await Promise.all([weatherRequest, crowdRequest]);
 }
 
-elements.neighborhood.replaceChildren(...neighborhoods.map((area, index) => new Option(area.name, index)));
+elements.district.addEventListener('change', () => {
+  changeDistrict();
+  pickNeighborhood();
+});
 elements.neighborhood.addEventListener('change', pickNeighborhood);
+elements['use-location'].addEventListener('click', useCurrentLocation);
+elements['pick-map'].addEventListener('click', () => {
+  locationRequest++;
+  setMapPicking(!pickingMap);
+});
 elements['retry-weather'].addEventListener('click', () => selectPark(selectedPark));
 setupMap();
-json('/data/parks.json', AbortSignal.timeout(6000)).then(data => {
-  parkData = data;
-  elements.neighborhood.disabled = false;
-  pickNeighborhood();
+const neighborhoodRequest = json('/data/neighborhoods.json', AbortSignal.timeout(6000)).catch(() => null);
+Promise.all([json('/data/parks.json', AbortSignal.timeout(6000)), neighborhoodRequest]).then(([parks, neighborhoods]) => {
+  parkData = parks;
+  elements['use-location'].disabled = false;
+  if (neighborhoods?.length) {
+    setupNeighborhoods(neighborhoods);
+  } else {
+    updateParks();
+    elements['location-status'].textContent = '행정동 목록을 불러오지 못했어요. 지도나 내 위치로 찾을 수 있어요.';
+  }
 }).catch(() => {
   elements['park-list-status'].textContent = '공원 목록을 불러오지 못했어요. 페이지를 새로고침해 주세요.';
 });
