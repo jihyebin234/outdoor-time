@@ -10,13 +10,13 @@
 </head>
 <body>
   <header class="site-header">
-    <div class="wrap brand"><span class="brand-mark" aria-hidden="true">✳</span>동네 야외활동</div>
+    <div class="wrap brand"><span class="brand-mark" aria-hidden="true">✳︎</span>동네 야외활동</div>
   </header>
   <main class="wrap">
     <section class="intro" aria-labelledby="title">
       <div>
-        <h1 id="title">동네 야외활동<br>시간대 추천 서비스</h1>
-        <p>가까운 공원을 고르고, 날씨와 혼잡도를 보고 나갈 시간을 정하세요.</p>
+        <h1 id="title">동네 야외활동 시간대 추천</h1>
+        <p>가까운 공원을 찾고, 날씨와 혼잡도로 방문하기 좋은 시간을 확인하세요.</p>
       </div>
     </section>
     <section class="location-field" aria-label="공원 검색 기준 위치">
@@ -36,8 +36,12 @@
       </div>
       <p id="location-status" role="status"></p>
     </section>
-    <section class="explore" aria-labelledby="parks-title">
-      <div class="park-panel">
+    <div id="explore-switch" class="explore-switch" role="group" aria-label="공원 탐색 화면">
+      <button type="button" data-view="list" aria-controls="park-panel" aria-pressed="true">공원 목록</button>
+      <button type="button" data-view="map" aria-controls="map-panel" aria-pressed="false">지도 보기</button>
+    </div>
+    <section id="explore" class="explore" data-view="list" aria-label="주변 공원 탐색">
+      <div id="park-panel" class="park-panel">
         <div class="panel-heading">
           <h2 id="parks-title">주변 공원</h2>
           <p id="park-list-status" role="status">공원을 불러오는 중이에요.</p>
@@ -52,9 +56,10 @@
         </fieldset>
         <div id="park-list" class="park-list"></div>
       </div>
-      <div class="map-panel">
+      <div id="map-panel" class="map-panel">
         <div id="map" aria-label="주변 공원 위치 지도"></div>
         <p id="map-status" role="status">지도를 불러오는 중이에요.</p>
+        <div id="map-legend" class="map-legend" hidden>검색 기준 위치</div>
       </div>
     </section>
     <section id="details" class="details" aria-labelledby="park-name" hidden>

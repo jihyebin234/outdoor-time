@@ -5,7 +5,8 @@ const neighborhoodsByDistrict = new Map();
 
 const elements = Object.fromEntries([
   'district', 'neighborhood', 'use-location', 'pick-map', 'location-status',
-  'park-list', 'park-list-status', 'crowd-filter', 'map', 'map-status', 'details',
+  'park-list', 'park-list-status', 'crowd-filter', 'explore', 'explore-switch',
+  'map', 'map-status', 'map-legend', 'details',
   'park-name', 'park-address', 'crowd-status', 'weather-status', 'retry-weather',
   'recommendations', 'hourly', 'hourly-rows'
 ].map(id => [id, document.getElementById(id)]));
@@ -20,6 +21,22 @@ let origin = defaultOrigin;
 let originMarker;
 let pickingMap = false;
 let locationRequest = 0;
+const mobileLayout = window.matchMedia('(max-width: 760px)');
+
+function refreshMap() {
+  if (!map || !elements.map.clientWidth || !elements.map.clientHeight) return;
+  map.refresh();
+  if (visibleParks.length) map.fit([origin, ...visibleParks]);
+}
+
+function showExplore(view) {
+  elements.explore.dataset.view = view;
+  for (const button of elements['explore-switch'].querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  }
+  if (view === 'list' && pickingMap) setMapPicking(false);
+  if (view === 'map') refreshMap();
+}
 
 async function json(url, signal) {
   const response = await fetch(url, { signal });
@@ -122,7 +139,7 @@ function updateParks() {
     .sort((a, b) => a.distance - b.distance)
     .slice(0, 6);
   elements['park-list-status'].textContent = visibleParks.length
-    ? origin.name + '에서 가까운 순 · 직선거리'
+    ? visibleParks.length + '곳 · 가까운 순 · 직선거리'
     : '이 필터에 해당하는 공원이 없어요.';
   elements['park-list'].replaceChildren(...visibleParks.map(park => {
     const button = element('button', '', 'park-option');
@@ -134,8 +151,10 @@ function updateParks() {
       : park.distance.toFixed(1) + ' km';
     const badge = element('span', park.crowdArea ? '혼잡도 제공' : '혼잡도 미제공', 'crowd-badge');
     badge.classList.toggle('crowd-badge-available', Boolean(park.crowdArea));
-    info.append(element('strong', park.name), element('small', park.address), badge);
-    button.append(info, element('span', distance, 'distance'));
+    info.append(element('strong', park.name), element('small', park.address));
+    const meta = element('span', '', 'park-meta');
+    meta.append(element('span', distance, 'distance'), badge);
+    button.append(info, meta);
     button.addEventListener('click', () => selectPark(park));
     return button;
   }));
@@ -181,7 +200,7 @@ function drawMarkers() {
     button.addEventListener('click', () => selectPark(park));
     return { park, button, overlay: map.add(park, button) };
   });
-  if (visibleParks.length) map.fit([origin, ...visibleParks]);
+  refreshMap();
   if (selectedPark) markSelection();
 }
 
@@ -224,6 +243,7 @@ async function kakaoMap(key, origin) {
     if (pickingMap) chooseCoordinates(event.latLng.getLat(), event.latLng.getLng(), '지도에서 선택한 위치');
   });
   return {
+    refresh() { view.relayout(); },
     add(park, button) {
       button.addEventListener('click', () => maps.event.preventMap());
       const overlay = new maps.CustomOverlay({ map: view, position: point(park), content: button, yAnchor: 1 });
@@ -256,6 +276,7 @@ async function openStreetMap(origin) {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(view);
   return {
+    refresh() { view.invalidateSize({ pan: false }); },
     add(park, button) {
       L.DomEvent.disableClickPropagation(button);
       const icon = L.divIcon({ html: button, className: 'leaflet-park-label', iconSize: [0, 0] });
@@ -281,6 +302,7 @@ async function setupMap() {
     }
   }
   elements['map-status'].hidden = true;
+  elements['map-legend'].hidden = false;
   drawMarkers();
 }
 
@@ -296,13 +318,23 @@ function timeText(time, range = false) {
 function showWeather(rows, forecast) {
   const recommendations = recommendTimes(rows, forecast);
   const knownForecast = new Map(forecast.map(item => [item.time, item.level]));
-  elements.recommendations.replaceChildren(...recommendations.map(row => {
+  elements.recommendations.replaceChildren(...recommendations.map((row, index) => {
     const card = element('article', '', 'time-card');
+    if (index === 0) card.classList.add('time-card-best');
+    const metrics = element('dl', '', 'time-metrics');
+    for (const [label, value] of [
+      ['기온', row.temperature + '°C'],
+      ['강수확률', row.rain + '%'],
+      ['풍속', row.wind + ' km/h']
+    ]) {
+      const metric = element('div');
+      metric.append(element('dt', label), element('dd', value));
+      metrics.append(metric);
+    }
     card.append(
       element('h4', timeText(row.time, true)),
-      element('p', '기온 ' + row.temperature + '°C · 강수확률 ' + row.rain + '%'),
-      element('p', '풍속 ' + row.wind + ' km/h'),
-      element('p', row.level ? '혼잡도 전망 ' + row.level : '혼잡도 전망 정보 없음', 'forecast')
+      metrics,
+      element('p', row.level ? '혼잡도 전망 · ' + row.level : '날씨 기준 추천', 'forecast')
     );
     return card;
   }));
@@ -382,9 +414,18 @@ elements['crowd-filter'].addEventListener('click', event => {
   updateParks();
 });
 elements['use-location'].addEventListener('click', useCurrentLocation);
+elements['explore-switch'].addEventListener('click', event => {
+  const button = event.target.closest('button[data-view]');
+  if (button) showExplore(button.dataset.view);
+});
+mobileLayout.addEventListener('change', refreshMap);
 elements['pick-map'].addEventListener('click', () => {
   locationRequest++;
+  if (mobileLayout.matches) showExplore('map');
   setMapPicking(!pickingMap);
+  if (mobileLayout.matches && pickingMap) {
+    elements['explore-switch'].querySelector('[data-view="map"]').focus();
+  }
 });
 elements['retry-weather'].addEventListener('click', () => selectPark(selectedPark));
 setupMap();
