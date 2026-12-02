@@ -5,7 +5,7 @@ const neighborhoodsByDistrict = new Map();
 
 const elements = Object.fromEntries([
   'district', 'neighborhood', 'use-location', 'pick-map', 'location-status',
-  'park-list', 'park-list-status', 'crowd-filter', 'explore', 'explore-switch',
+  'park-list', 'park-list-status', 'crowd-filter', 'recommendation-link',
   'map', 'map-status', 'map-legend', 'details',
   'park-name', 'park-address', 'crowd-status', 'weather-status', 'retry-weather',
   'recommendations', 'hourly', 'hourly-rows'
@@ -27,15 +27,6 @@ function refreshMap() {
   if (!map || !elements.map.clientWidth || !elements.map.clientHeight) return;
   map.refresh();
   if (visibleParks.length) map.fit([origin, ...visibleParks]);
-}
-
-function showExplore(view) {
-  elements.explore.dataset.view = view;
-  for (const button of elements['explore-switch'].querySelectorAll('button')) {
-    button.setAttribute('aria-pressed', String(button.dataset.view === view));
-  }
-  if (view === 'list' && pickingMap) setMapPicking(false);
-  if (view === 'map') refreshMap();
 }
 
 async function json(url, signal) {
@@ -164,6 +155,7 @@ function updateParks() {
     latestRequest?.abort();
     selectedPark = undefined;
     elements.details.hidden = true;
+    elements['recommendation-link'].hidden = true;
   } else if (nextPark.id !== previous) {
     selectPark(nextPark);
   } else {
@@ -360,6 +352,8 @@ async function selectPark(park) {
   selectedPark = park;
   markSelection();
   elements.details.hidden = false;
+  elements['recommendation-link'].hidden = false;
+  elements['recommendation-link'].setAttribute('aria-label', park.name + ' 추천 시간 보기');
   elements['park-name'].textContent = park.name;
   elements['park-address'].textContent = park.address;
   elements['crowd-status'].textContent = park.crowdArea ? '혼잡도를 확인 중이에요.' : '혼잡도 정보 없음';
@@ -414,17 +408,12 @@ elements['crowd-filter'].addEventListener('click', event => {
   updateParks();
 });
 elements['use-location'].addEventListener('click', useCurrentLocation);
-elements['explore-switch'].addEventListener('click', event => {
-  const button = event.target.closest('button[data-view]');
-  if (button) showExplore(button.dataset.view);
-});
 mobileLayout.addEventListener('change', refreshMap);
 elements['pick-map'].addEventListener('click', () => {
   locationRequest++;
-  if (mobileLayout.matches) showExplore('map');
   setMapPicking(!pickingMap);
   if (mobileLayout.matches && pickingMap) {
-    elements['explore-switch'].querySelector('[data-view="map"]').focus();
+    elements.map.scrollIntoView({ block: 'nearest' });
   }
 });
 elements['retry-weather'].addEventListener('click', () => selectPark(selectedPark));

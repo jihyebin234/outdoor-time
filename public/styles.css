@@ -36,35 +36,35 @@ h1 { font-size: clamp(1.55rem, 3.4vw, 2.32rem); line-height: 1.2; letter-spacing
 .location-controls { display: grid; grid-template-columns: minmax(120px, 255px) minmax(140px, 255px) auto; gap: 12px; align-items: end; }
 .location-controls > div { min-width: 0; }
 .location-field label { display: block; font-size: .875rem; font-weight: 750; margin-bottom: 5px; color: var(--muted); }
-.location-field select, .location-actions button, .explore-switch button, .filter-options button {
+.location-field select, .location-actions button, .filter-options button {
   border: 1px solid var(--line); border-radius: 10px; min-height: 44px; background: var(--white);
   color: var(--green); font-size: .875rem; font-weight: 750;
 }
 .location-field select { width: 100%; padding: 0 9px; color: var(--ink); }
 .location-actions { display: flex; gap: 8px; }
 .location-actions button { padding: 7px 14px; white-space: nowrap; }
-#use-location, .explore-switch button[aria-pressed="true"], .filter-options button[aria-pressed="true"] {
+#use-location, .filter-options button[aria-pressed="true"] {
   border-color: var(--green); background: var(--green); color: var(--white);
 }
 #pick-map[aria-pressed="true"], .location-actions button:hover:not(:disabled):not(#use-location),
-.filter-options button:hover:not([aria-pressed="true"]):not(:disabled),
-.explore-switch button:hover:not([aria-pressed="true"]) { background: var(--mint); border-color: var(--green); }
+.filter-options button:hover:not([aria-pressed="true"]):not(:disabled) { background: var(--mint); border-color: var(--green); }
 #location-status { min-height: 20px; margin-top: 8px; color: var(--muted); font-size: .875rem; }
-.explore-switch { display: none; }
-.explore { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 31.4%); gap: 16px; }
-.park-panel { grid-column: 2; grid-row: 1; padding: 14px 16px 12px; display: flex; flex-direction: column; height: 424px; }
-.panel-heading { margin-bottom: 11px; }
+.explore { display: grid; grid-template-columns: minmax(310px, 34%) minmax(0, 1fr); gap: 16px; }
+.park-panel { grid-column: 1; grid-row: 1; padding: 14px 16px 12px; }
+.panel-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
+#recommendation-link { flex: none; padding: 8px 9px; border-radius: 8px; color: var(--green); background: var(--mint); font-size: .875rem; font-weight: 750; }
+#recommendation-link:hover { text-decoration-thickness: 2px; }
 .panel-heading h2, .details h2 { font-size: 1.38rem; letter-spacing: -.025em; }
 .panel-heading p, #park-address { margin-top: 3px; color: var(--muted); font-size: .875rem; }
 .crowd-filter { border: 0; padding: 0; margin: 0 0 10px; min-width: 0; }
 .crowd-filter legend { padding: 0; margin-bottom: 5px; font-weight: 750; color: var(--muted); font-size: .875rem; }
 .filter-options { display: flex; gap: 6px; }
 .filter-options button { flex: none; min-width: 60px; padding: 5px 10px; }
-.park-list { display: grid; align-content: start; gap: 7px; overflow-y: auto; padding: 3px; margin: -3px; scrollbar-width: thin; }
+.park-list { display: grid; align-content: start; gap: 5px; }
 .park-option {
   border: 1px solid var(--line); background: var(--white); border-radius: 12px; width: 100%;
   color: var(--ink); text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px; align-items: center; padding: 8px 11px; min-height: 68px;
+  gap: 8px; align-items: center; padding: 7px 10px; min-height: 55px;
 }
 .park-option:hover, .park-option[aria-pressed="true"] { background: var(--mint); border-color: #b9d3c0; }
 .park-option strong { display: block; font-size: 1rem; word-break: keep-all; }
@@ -73,7 +73,7 @@ h1 { font-size: clamp(1.55rem, 3.4vw, 2.32rem); line-height: 1.2; letter-spacing
 .distance { font-size: .875rem; font-weight: 750; color: var(--green); white-space: nowrap; }
 .crowd-badge { color: var(--muted); font-size: .8125rem; font-weight: 700; white-space: nowrap; }
 .crowd-badge-available { color: var(--green); }
-.map-panel { grid-row: 1; grid-column: 1; position: relative; min-height: 310px; overflow: hidden; isolation: isolate; background: var(--map); }
+.map-panel { grid-row: 1; grid-column: 2; position: relative; min-height: 310px; overflow: hidden; isolation: isolate; background: var(--map); }
 #map { position: absolute; inset: 0; }
 #map-status, .map-legend {
   position: absolute; inset: auto auto 25px 12px; width: fit-content; max-width: calc(100% - 24px);
@@ -91,7 +91,7 @@ h1 { font-size: clamp(1.55rem, 3.4vw, 2.32rem); line-height: 1.2; letter-spacing
 .origin-pin { display: block; width: 14px; height: 14px; border: 3px solid var(--white); border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 2px var(--blue); pointer-events: none; }
 .leaflet-park-label > .origin-pin { transform: translate(-50%, -50%); }
 .map-picking, .map-picking .leaflet-container { cursor: crosshair !important; }
-.details { padding: 17px 19px; margin-top: 18px; }
+.details { padding: 17px 19px; margin-top: 18px; scroll-margin-top: 14px; }
 .detail-header { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
 .details h2 { font-size: 1.55rem; }
 .crowd-status { padding: 8px 11px; border-radius: 8px; background: var(--mint); color: var(--green); font-size: .875rem; font-weight: 700; }
@@ -124,11 +124,9 @@ th { background: var(--mint); }
   .location-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .location-actions { grid-column: 1 / -1; }
   .location-actions button { flex: 1; padding-inline: 6px; }
-  .explore-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 11px; }
-  .explore { display: block; }
-  .explore[data-view="list"] .map-panel, .explore[data-view="map"] .park-panel { display: none; }
-  .park-panel { height: 324px; padding: 12px; }
-  .map-panel { min-height: 324px; }
+  .explore { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .map-panel { grid-row: 1; grid-column: 1; min-height: 255px; }
+  .park-panel { grid-row: 2; grid-column: 1; padding: 12px; }
   .recommendations { grid-template-columns: 1fr; }
   .details { margin-top: 12px; padding: 13px; }
   .detail-header { flex-wrap: wrap; }

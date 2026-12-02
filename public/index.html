@@ -36,15 +36,14 @@
       </div>
       <p id="location-status" role="status"></p>
     </section>
-    <div id="explore-switch" class="explore-switch" role="group" aria-label="공원 탐색 화면">
-      <button type="button" data-view="list" aria-controls="park-panel" aria-pressed="true">공원 목록</button>
-      <button type="button" data-view="map" aria-controls="map-panel" aria-pressed="false">지도 보기</button>
-    </div>
-    <section id="explore" class="explore" data-view="list" aria-label="주변 공원 탐색">
+    <section class="explore" aria-label="주변 공원 탐색">
       <div id="park-panel" class="park-panel">
         <div class="panel-heading">
-          <h2 id="parks-title">주변 공원</h2>
-          <p id="park-list-status" role="status">공원을 불러오는 중이에요.</p>
+          <div>
+            <h2 id="parks-title">주변 공원</h2>
+            <p id="park-list-status" role="status">공원을 불러오는 중이에요.</p>
+          </div>
+          <a id="recommendation-link" href="#details" hidden>추천 시간 보기</a>
         </div>
         <fieldset id="crowd-filter" class="crowd-filter" disabled>
           <legend>혼잡도 정보</legend>
@@ -62,7 +61,7 @@
         <div id="map-legend" class="map-legend" hidden>검색 기준 위치</div>
       </div>
     </section>
-    <section id="details" class="details" aria-labelledby="park-name" hidden>
+    <section id="details" class="details" aria-labelledby="park-name" tabindex="-1" hidden>
       <div class="detail-header">
         <div>
           <h2 id="park-name"></h2>
