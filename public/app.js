@@ -10,6 +10,7 @@ const elements = Object.fromEntries([
   'park-name', 'park-address', 'crowd-status', 'visit-time-title', 'weather-status', 'retry-weather',
   'recommendations', 'hourly', 'hourly-rows', 'rain-notice',
   'compare-toggle', 'comparison', 'comparison-period', 'comparison-status', 'comparison-cards',
+  'events', 'events-toggle', 'event-area', 'event-period', 'event-cards', 'event-status', 'event-more', 'event-retry',
   'walking-route', 'favorite-park', 'favorite-status', 'favorites-filter'
 ].map(id => [id, document.getElementById(id)]));
 
@@ -27,6 +28,11 @@ let locationRequest = 0;
 const mobileLayout = window.matchMedia('(max-width: 760px)');
 const favoritesKey = 'outdoor-time.favorites';
 const favoriteParks = new Set();
+const eventPageSize = 6;
+let eventLimit = eventPageSize;
+let eventData;
+let eventsLoadedAt = 0;
+let eventRequest;
 try {
   const saved = JSON.parse(localStorage.getItem(favoritesKey));
   if (Array.isArray(saved)) {
@@ -77,6 +83,7 @@ function chooseOrigin(nextOrigin) {
   origin = nextOrigin;
   elements['location-status'].textContent = '검색 기준 · ' + origin.name;
   updateParks();
+  if (!elements.events.hidden) resetEvents();
 }
 
 function setMapPicking(active) {
@@ -389,6 +396,87 @@ function precipitationText(row) {
   return Number.isFinite(row.precipitation) ? row.precipitation.toFixed(1) + ' mm' : '—';
 }
 
+function eventCard(event) {
+  const card = element('article', '', 'event-card');
+  const tags = [event.category, event.district, event.distance === null ? '' : event.distance.toFixed(1) + ' km'].filter(Boolean);
+  if (tags.length) card.append(element('p', tags.join(' · '), 'event-meta'));
+  const heading = element('h3', event.title);
+  heading.tabIndex = -1;
+  card.append(heading);
+  const info = element('dl', '', 'event-info');
+  for (const [label, value] of [
+    ['장소', event.place],
+    ['날짜', event.start === event.end ? event.start : event.start + ' ~ ' + event.end],
+    ['시간', event.hours && event.hours !== '-' ? event.hours : '등록된 시간 없음']
+  ]) {
+    info.append(element('dt', label), element('dd', value));
+  }
+  card.append(info);
+  const actions = element('div', '', 'event-links');
+  const search = [event.district, event.place].filter(Boolean).join(' ');
+  for (const [label, url] of [
+    ['장소 지도 보기', 'https://map.kakao.com/link/search/' + encodeURIComponent(search)],
+    ['행사 상세', event.detail]
+  ]) {
+    if (!url) continue;
+    const link = element('a', label);
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    actions.append(link);
+  }
+  card.append(actions);
+  return card;
+}
+
+function showEvents() {
+  const now = new Date();
+  const today = seoulNow(now).slice(0, 10);
+  const days = Number(elements['event-period'].value);
+  const end = seoulNow(new Date(now.getTime() + (days - 1) * 86400000)).slice(0, 10);
+  const nearby = elements['event-area'].value === 'nearby';
+  const matching = eventData.filter(event => event.end >= today && event.start <= end)
+    .map(event => ({
+      ...event, distance: event.lat === null ? null : estimateDistance(origin, event)
+    })).filter(event => !nearby || (event.distance !== null && event.distance <= 5))
+    .sort((a, b) => (nearby ? a.distance - b.distance : 0)
+      || (a.start < today ? today : a.start).localeCompare(b.start < today ? today : b.start)
+      || a.end.localeCompare(b.end));
+  const shown = matching.slice(0, eventLimit);
+  elements['event-cards'].replaceChildren(...shown.map(eventCard));
+  elements['event-more'].hidden = shown.length >= matching.length;
+  elements['event-status'].textContent = matching.length
+    ? (nearby ? origin.name + '에서 가까운 순' : '서울 전체 · 일정순')
+      + ' · ' + matching.length + '건 · 휴관일과 회차는 행사 상세에서 확인하세요.'
+    : '선택한 지역과 기간에 표시할 행사가 없어요. 지역이나 기간을 바꿔 보세요.';
+}
+
+async function resetEvents() {
+  eventLimit = eventPageSize;
+  if (eventData && Date.now() - eventsLoadedAt < 300000) {
+    showEvents();
+    return;
+  }
+  if (eventRequest) return;
+  elements['event-status'].textContent = '서울 문화행사 일정을 불러오는 중이에요.';
+  elements['event-retry'].hidden = true;
+  elements['event-more'].hidden = true;
+  elements['event-cards'].replaceChildren();
+  eventRequest = json('/api/events', AbortSignal.timeout(12000));
+  try {
+    const data = await eventRequest;
+    if (!Array.isArray(data.events)) throw new Error('행사 목록 형식 오류');
+    eventData = data.events;
+    eventsLoadedAt = Date.now();
+    showEvents();
+  } catch {
+    elements['event-status'].textContent = '행사 정보를 불러오지 못했어요.';
+    elements['event-retry'].hidden = false;
+  } finally {
+    eventRequest = null;
+  }
+}
+
 async function refreshComparison() {
   comparisonRequest?.abort();
   const controller = new AbortController();
@@ -554,6 +642,22 @@ elements['crowd-filter'].addEventListener('click', event => {
   updateParks();
 });
 elements['use-location'].addEventListener('click', useCurrentLocation);
+elements['events-toggle'].addEventListener('click', () => {
+  const open = elements.events.hidden;
+  elements.events.hidden = !open;
+  elements['events-toggle'].setAttribute('aria-expanded', String(open));
+  elements['events-toggle'].textContent = open ? '행사 닫기' : '주변 행사 보기';
+  if (open) resetEvents();
+});
+elements['event-area'].addEventListener('change', resetEvents);
+elements['event-period'].addEventListener('change', resetEvents);
+elements['event-retry'].addEventListener('click', resetEvents);
+elements['event-more'].addEventListener('click', () => {
+  const previousLimit = eventLimit;
+  eventLimit += eventPageSize;
+  showEvents();
+  elements['event-cards'].querySelectorAll('h3')[previousLimit]?.focus();
+});
 elements['compare-toggle'].addEventListener('click', () => {
   const open = elements.comparison.hidden;
   elements.comparison.hidden = !open;

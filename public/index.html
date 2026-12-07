@@ -35,7 +35,37 @@
         </div>
       </div>
       <p id="location-status" role="status"></p>
-      <button class="action-button action-primary" id="compare-toggle" type="button" aria-expanded="false" aria-controls="comparison" disabled>지금부터 1시간 보기</button>
+      <div class="explore-actions">
+        <button class="action-button action-primary" id="compare-toggle" type="button" aria-expanded="false" aria-controls="comparison" disabled>지금부터 1시간 보기</button>
+        <button class="action-button" id="events-toggle" type="button" aria-expanded="false" aria-controls="events">주변 행사 보기</button>
+      </div>
+    </section>
+    <section id="events" class="details events" aria-labelledby="events-title" hidden>
+      <h2 id="events-title">서울 문화행사</h2>
+      <div class="event-filters">
+        <div>
+          <label for="event-area">지역</label>
+          <select id="event-area">
+            <option value="nearby">검색 기준 5 km 이내</option>
+            <option value="seoul">서울 전체</option>
+          </select>
+        </div>
+        <div>
+          <label for="event-period">기간</label>
+          <select id="event-period">
+            <option value="1">오늘</option>
+            <option value="7" selected>오늘부터 7일</option>
+            <option value="30">오늘부터 30일</option>
+          </select>
+        </div>
+      </div>
+      <p id="event-status" role="status"></p>
+      <div id="event-cards" class="event-cards"></div>
+      <div class="event-footer">
+        <button class="action-button" id="event-more" type="button" aria-controls="event-cards" hidden>행사 더 보기</button>
+        <button class="action-button" id="event-retry" type="button" hidden>다시 불러오기</button>
+        <a href="https://data.seoul.go.kr/dataList/OA-15486/A/1/datasetView.do" target="_blank" rel="noopener noreferrer">출처 · 서울시 문화행사 정보</a>
+      </div>
     </section>
     <section id="comparison" class="details comparison" aria-labelledby="comparison-title" hidden>
       <div class="section-title">

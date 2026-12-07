@@ -4,9 +4,10 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import config from './api/config.js';
 import crowd from './api/crowd.js';
+import events from './api/events.js';
 
 const root = fileURLToPath(new URL('./public/', import.meta.url));
-const routes = new Map([['/api/config', config], ['/api/crowd', crowd]]);
+const routes = new Map([['/api/config', config], ['/api/crowd', crowd], ['/api/events', events]]);
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
