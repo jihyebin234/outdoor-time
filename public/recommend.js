@@ -1,6 +1,8 @@
 const rules = { minTemp: 5, maxTemp: 30, maxRain: 35, maxWind: 25 };
 const crowdRank = new Map(['여유', '보통', '약간 붐빔', '붐빔'].map((level, index) => [level, index]));
 export const timezone = 'Asia/Seoul';
+const hourMs = 60 * 60 * 1000;
+const seoulTimestamp = time => Date.parse(time + '+09:00');
 
 export function seoulNow(date = new Date()) {
   const format = new Intl.DateTimeFormat('sv-SE', {
@@ -22,13 +24,42 @@ export function weatherRows(hourly) {
     || !Array.isArray(hourly.precipitation_probability) || !Array.isArray(hourly.wind_speed_10m)) {
     throw new Error('시간대별 예보 형식이 올바르지 않습니다.');
   }
-  return hourly.time.map((time, index) => ({
+  return hourly.time.slice(0, -1).map((time, index) => ({
     time,
     temperature: hourly.temperature_2m[index],
-    rain: hourly.precipitation_probability[index],
+    // Open-Meteo reports precipitation for the hour ending at the next timestamp.
+    rain: hourly.precipitation_probability[index + 1],
+    precipitation: hourly.precipitation?.[index + 1] ?? null,
     wind: hourly.wind_speed_10m[index]
   })).filter(row => typeof row.time === 'string'
     && [row.temperature, row.rain, row.wind].every(Number.isFinite));
+}
+
+export function nextHourWeather(rows, start) {
+  const end = start + hourMs;
+  let covered = 0;
+  let rain = 0;
+  let precipitation = 0;
+  let current;
+  for (const row of rows) {
+    const time = seoulTimestamp(row.time);
+    const overlap = Math.min(time + hourMs, end) - Math.max(time, start);
+    if (!(overlap > 0)) continue;
+    current ??= row;
+    covered += overlap;
+    rain = Math.max(rain, row.rain);
+    precipitation += Number.isFinite(row.precipitation) ? row.precipitation * overlap / hourMs : NaN;
+  }
+  if (covered !== hourMs) return null;
+  return {
+    ...current, rain, precipitation: Number.isFinite(precipitation) ? precipitation : null
+  };
+}
+
+export function rainWarning({ rain, precipitation }) {
+  if (rain <= rules.maxRain || precipitation < 1 || !Number.isFinite(precipitation)) return '';
+  return '강수확률이 ' + rain + '%이고 예상 강수량이 ' + precipitation.toFixed(1)
+    + ' mm라, 비로 인해 야외활동을 추천하기 어려워요.';
 }
 
 function missedConditions({ temperature, rain, wind }) {

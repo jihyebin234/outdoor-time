@@ -35,6 +35,15 @@
         </div>
       </div>
       <p id="location-status" role="status"></p>
+      <button class="action-button action-primary" id="compare-toggle" type="button" aria-expanded="false" aria-controls="comparison" disabled>지금부터 1시간 보기</button>
+    </section>
+    <section id="comparison" class="details comparison" aria-labelledby="comparison-title" hidden>
+      <div class="section-title">
+        <h2 id="comparison-title">지금부터 1시간 비교</h2>
+        <span id="comparison-period"></span>
+      </div>
+      <p id="comparison-status" role="status"></p>
+      <div id="comparison-cards" class="recommendations"></div>
     </section>
     <section class="explore" aria-label="주변 공원 탐색">
       <div id="park-panel" class="park-panel">
@@ -53,6 +62,9 @@
             <button type="button" data-crowd="unavailable" aria-pressed="false">미제공</button>
           </div>
         </fieldset>
+        <div class="park-toolbar">
+          <button class="action-button" id="favorites-filter" type="button" aria-pressed="false" aria-controls="park-list" disabled>즐겨찾기만</button>
+        </div>
         <div id="park-list" class="park-list"></div>
       </div>
       <div id="map-panel" class="map-panel">
@@ -69,6 +81,12 @@
         </div>
         <div id="crowd-status" class="crowd-status" role="status"></div>
       </div>
+      <div class="detail-actions">
+        <a class="action-button" id="walking-route" target="_blank" rel="noopener noreferrer">카카오맵 도보 길찾기</a>
+        <button class="action-button" id="favorite-park" type="button" aria-pressed="false">☆ 즐겨찾기</button>
+        <span id="favorite-status" class="action-status" role="status"></span>
+      </div>
+      <p id="rain-notice" class="rain-notice" hidden></p>
       <div class="section-title">
         <h3 id="visit-time-title">추천 방문 시간</h3>
         <span>오늘 · 내일</span>
@@ -80,7 +98,7 @@
         <summary>시간대별 날씨와 혼잡도 전망</summary>
         <div class="table-scroll">
           <table>
-            <thead><tr><th scope="col">시간</th><th scope="col">기온</th><th scope="col">강수확률</th><th scope="col">풍속</th><th scope="col">혼잡도 전망</th></tr></thead>
+            <thead><tr><th scope="col">시간</th><th scope="col">기온</th><th scope="col">강수확률</th><th scope="col">예상 강수량</th><th scope="col">풍속</th><th scope="col">혼잡도 전망</th></tr></thead>
             <tbody id="hourly-rows"></tbody>
           </table>
         </div>

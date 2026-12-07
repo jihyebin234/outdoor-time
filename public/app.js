@@ -1,4 +1,4 @@
-import { estimateDistance, recommendTimes, seoulNow, timezone, weatherRows } from './recommend.js';
+import { estimateDistance, nextHourWeather, rainWarning, recommendTimes, seoulNow, timezone, weatherRows } from './recommend.js';
 
 const defaultOrigin = { name: '성동구 성수동', lat: 37.5446, lon: 127.0559 };
 const neighborhoodsByDistrict = new Map();
@@ -8,7 +8,9 @@ const elements = Object.fromEntries([
   'park-list', 'park-list-status', 'crowd-filter', 'recommendation-link',
   'map', 'map-status', 'map-legend', 'details',
   'park-name', 'park-address', 'crowd-status', 'visit-time-title', 'weather-status', 'retry-weather',
-  'recommendations', 'hourly', 'hourly-rows'
+  'recommendations', 'hourly', 'hourly-rows', 'rain-notice',
+  'compare-toggle', 'comparison', 'comparison-period', 'comparison-status', 'comparison-cards',
+  'walking-route', 'favorite-park', 'favorite-status', 'favorites-filter'
 ].map(id => [id, document.getElementById(id)]));
 
 let parkData = [];
@@ -17,11 +19,22 @@ let selectedPark;
 let map;
 let markers = [];
 let latestRequest;
+let comparisonRequest;
 let origin = defaultOrigin;
 let originMarker;
 let pickingMap = false;
 let locationRequest = 0;
 const mobileLayout = window.matchMedia('(max-width: 760px)');
+const favoritesKey = 'outdoor-time.favorites';
+const favoriteParks = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(favoritesKey));
+  if (Array.isArray(saved)) {
+    for (const id of saved) favoriteParks.add(id);
+  }
+} catch {
+  // The app still works when storage is unavailable.
+}
 
 function refreshMap() {
   if (!map || !elements.map.clientWidth || !elements.map.clientHeight) return;
@@ -33,6 +46,22 @@ async function json(url, signal) {
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error('요청에 실패했습니다.');
   return response.json();
+}
+
+async function loadWeather(parks, signal) {
+  const url = new URL('https://api.open-meteo.com/v1/forecast');
+  url.search = new URLSearchParams({
+    latitude: parks.map(park => park.lat).join(','),
+    longitude: parks.map(park => park.lon).join(','),
+    hourly: 'temperature_2m,precipitation_probability,precipitation,wind_speed_10m',
+    timezone, forecast_days: 2
+  });
+  const payload = await json(url, signal);
+  return (Array.isArray(payload) ? payload : [payload]).map(item => weatherRows(item.hourly));
+}
+
+function loadCrowd(park, signal) {
+  return json('/api/crowd?park=' + encodeURIComponent(park.id), signal);
 }
 
 function element(tag, text = '', className = '') {
@@ -125,13 +154,15 @@ function useCurrentLocation() {
 
 function updateParks() {
   const filter = elements['crowd-filter'].querySelector('[aria-pressed="true"]').dataset.crowd;
-  const matchingParks = parkData.filter(park => filter === 'all' || Boolean(park.crowdArea) === (filter === 'provided'));
+  const favoritesOnly = elements['favorites-filter'].getAttribute('aria-pressed') === 'true';
+  const matchingParks = parkData.filter(park => (!favoritesOnly || favoriteParks.has(park.id))
+    && (filter === 'all' || Boolean(park.crowdArea) === (filter === 'provided')));
   visibleParks = matchingParks.map(park => ({ ...park, distance: estimateDistance(origin, park) }))
-    .sort((a, b) => a.distance - b.distance)
-    .slice(0, 6);
+    .sort((a, b) => a.distance - b.distance);
+  if (!favoritesOnly) visibleParks = visibleParks.slice(0, 6);
   elements['park-list-status'].textContent = visibleParks.length
     ? visibleParks.length + '곳 · 가까운 순 · 직선거리'
-    : '이 필터에 해당하는 공원이 없어요.';
+    : favoritesOnly && !favoriteParks.size ? '아직 즐겨찾기한 공원이 없어요.' : '이 필터에 해당하는 공원이 없어요.';
   elements['park-list'].replaceChildren(...visibleParks.map(park => {
     const button = element('button', '', 'park-option');
     button.type = 'button';
@@ -160,8 +191,10 @@ function updateParks() {
     selectPark(nextPark);
   } else {
     markSelection();
+    updateParkActions();
   }
   drawMarkers();
+  if (!elements.comparison.hidden) refreshComparison();
 }
 
 function markSelection() {
@@ -307,8 +340,112 @@ function timeText(time, range = false) {
   return (day === today ? '오늘 ' : '내일 ') + start + (range ? '–' + end : '');
 }
 
+function updateParkActions() {
+  const saved = favoriteParks.has(selectedPark.id);
+  elements['favorite-park'].setAttribute('aria-pressed', String(saved));
+  elements['favorite-park'].textContent = (saved ? '★' : '☆') + ' 즐겨찾기';
+  const location = point => encodeURIComponent(point.name) + ',' + point.lat + ',' + point.lon;
+  elements['walking-route'].href = 'https://map.kakao.com/link/by/walk/' + location(origin) + '/' + location(selectedPark);
+}
+
+function toggleFavorite() {
+  const id = selectedPark.id;
+  const saved = favoriteParks.has(id);
+  if (saved) favoriteParks.delete(id);
+  else favoriteParks.add(id);
+  try {
+    localStorage.setItem(favoritesKey, JSON.stringify([...favoriteParks]));
+  } catch {
+    if (saved) favoriteParks.add(id);
+    else favoriteParks.delete(id);
+    elements['favorite-status'].textContent = '이 브라우저에 즐겨찾기를 저장할 수 없어요.';
+    return;
+  }
+  elements['favorite-status'].textContent = saved ? '즐겨찾기에서 해제했어요.' : '즐겨찾기에 저장했어요.';
+  if (saved && elements['favorites-filter'].getAttribute('aria-pressed') === 'true') {
+    updateParks();
+    elements['favorites-filter'].focus();
+  } else {
+    updateParkActions();
+  }
+}
+
+function weatherMetrics(row) {
+  const metrics = element('dl', '', 'time-metrics');
+  for (const [label, value] of [
+    ['기온', row.temperature + '°C'],
+    ['강수확률', row.rain + '%'],
+    ['예상 강수량', precipitationText(row)],
+    ['풍속', row.wind + ' km/h']
+  ]) {
+    const metric = element('div');
+    metric.append(element('dt', label), element('dd', value));
+    metrics.append(metric);
+  }
+  return metrics;
+}
+
+function precipitationText(row) {
+  return Number.isFinite(row.precipitation) ? row.precipitation.toFixed(1) + ' mm' : '—';
+}
+
+async function refreshComparison() {
+  comparisonRequest?.abort();
+  const controller = new AbortController();
+  comparisonRequest = controller;
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+  const parks = visibleParks.slice(0, 6);
+  const start = Date.now();
+  const startText = seoulNow(new Date(start));
+  const endText = seoulNow(new Date(start + 3600000));
+  elements['comparison-period'].textContent = startText.slice(11) + '–'
+    + (startText.slice(0, 10) !== endText.slice(0, 10) ? '내일 ' : '') + endText.slice(11);
+  elements['comparison-cards'].replaceChildren();
+  elements['comparison-status'].textContent = parks.length
+    ? '주변 공원의 날씨와 혼잡도를 확인 중이에요.' : '비교할 공원이 없어요. 공원 필터를 바꿔 보세요.';
+  if (!parks.length) return;
+
+  const [weather, ...crowds] = await Promise.allSettled([
+    loadWeather(parks, signal),
+    ...parks.map(park => park.crowdArea ? loadCrowd(park, signal) : null)
+  ]);
+  if (controller.signal.aborted) return;
+  const upcoming = parks.map((_, index) => nextHourWeather(weather.value?.[index] ?? [], start));
+  elements['comparison-status'].textContent = upcoming.some(Boolean)
+    ? '가까운 ' + parks.length + '곳 · 강수확률은 이 시간에 겹치는 예보 중 최댓값이에요.'
+    : '지금부터 1시간의 날씨를 불러오지 못했어요. 비교를 열어 다시 확인할 수 있어요.';
+  elements['comparison-cards'].replaceChildren(...parks.map((park, index) => {
+    const card = element('article', '', 'time-card');
+    const title = element('h4');
+    const link = element('a', park.name);
+    link.href = '#details';
+    link.addEventListener('click', () => {
+      if (selectedPark?.id !== park.id) selectPark(park);
+    });
+    title.append(link);
+    card.append(title);
+    const row = upcoming[index];
+    if (row) {
+      card.append(weatherMetrics(row));
+      const warning = rainWarning(row);
+      if (warning) card.append(element('p', warning, 'rain-notice'));
+    } else {
+      card.append(element('p', '1시간 날씨 정보 없음', 'comparison-missing'));
+    }
+    const crowd = crowds[index].value;
+    card.append(element('p', crowd?.level
+      ? '현재 혼잡도 ' + crowd.level + (crowd.updatedAt ? ' · ' + crowd.updatedAt.slice(11, 16) + ' 기준' : '')
+      : '현재 혼잡도 정보 없음', 'forecast'));
+    return card;
+  }));
+}
+
 function showWeather(rows, forecast) {
   const now = seoulNow();
+  const upcoming = nextHourWeather(rows, Date.now());
+  const warning = upcoming && rainWarning(upcoming);
+  elements['rain-notice'].hidden = !warning;
+  elements['rain-notice'].textContent = warning ? '앞으로 1시간 ' + warning : '';
   const recommendations = recommendTimes(rows, forecast, now);
   const isReference = recommendations.length === 0;
   const shownTimes = isReference ? recommendTimes(rows, forecast, now, { includeOutsideLimits: true }) : recommendations;
@@ -321,18 +458,15 @@ function showWeather(rows, forecast) {
   elements.recommendations.replaceChildren(...shownTimes.map((row, index) => {
     const card = element('article', '', 'time-card');
     if (!isReference && index === 0) card.classList.add('time-card-best');
-    const metrics = element('dl', '', 'time-metrics');
-    for (const [label, value] of [
-      ['기온', row.temperature + '°C'],
-      ['강수확률', row.rain + '%'],
-      ['풍속', row.wind + ' km/h']
-    ]) {
-      const metric = element('div');
-      metric.append(element('dt', label), element('dd', value));
-      metrics.append(metric);
+    card.append(element('h4', timeText(row.time, true)), weatherMetrics(row));
+    if (isReference) {
+      const warning = rainWarning(row);
+      if (warning) card.append(element('p', warning, 'rain-notice'));
+      const reasons = warning
+        ? row.missedConditions.filter(reason => !reason.startsWith('강수확률'))
+        : row.missedConditions;
+      if (reasons.length) card.append(element('p', reasons.join(', '), 'weather-limit'));
     }
-    card.append(element('h4', timeText(row.time, true)), metrics);
-    if (isReference) card.append(element('p', row.missedConditions.join(', '), 'weather-limit'));
     card.append(element('p', row.level ? '혼잡도 전망 · ' + row.level
       : isReference ? '혼잡도 전망 정보 없음' : '날씨 기준 추천', 'forecast'));
     return card;
@@ -340,13 +474,19 @@ function showWeather(rows, forecast) {
   elements['weather-status'].textContent = recommendations.length ? ''
     : shownTimes.length ? '추천 조건을 모두 충족하는 시간이 없어 비교용 예보를 표시해요.'
       : '오늘과 내일 중 비교할 수 있는 시간대별 예보가 없어요.';
-  elements['hourly-rows'].replaceChildren(...rows.map(row => {
+  elements['hourly-rows'].replaceChildren(...rows.flatMap(row => {
     const tr = element('tr');
     for (const value of [
-      timeText(row.time), row.temperature + '°C', row.rain + '%',
+      timeText(row.time, true), row.temperature + '°C', row.rain + '%', precipitationText(row),
       row.wind + ' km/h', knownForecast.get(row.time) || '—'
     ]) tr.append(element('td', value));
-    return tr;
+    const warning = row.time >= now && rainWarning(row);
+    if (!warning) return [tr];
+    const warningRow = element('tr');
+    const cell = element('td', warning, 'hourly-warning');
+    cell.colSpan = 6;
+    warningRow.append(cell);
+    return [tr, warningRow];
   }));
   elements.hourly.hidden = false;
 }
@@ -364,6 +504,9 @@ async function selectPark(park) {
   elements['recommendation-link'].setAttribute('aria-label', park.name + ' 추천 시간 보기');
   elements['park-name'].textContent = park.name;
   elements['park-address'].textContent = park.address;
+  elements['favorite-status'].textContent = '';
+  elements['rain-notice'].hidden = true;
+  updateParkActions();
   elements['crowd-status'].textContent = park.crowdArea ? '혼잡도를 확인 중이에요.' : '혼잡도 정보 없음';
   elements['visit-time-title'].textContent = '추천 방문 시간';
   elements['weather-status'].textContent = '시간대별 날씨를 불러오는 중이에요.';
@@ -372,16 +515,10 @@ async function selectPark(park) {
   elements.hourly.hidden = true;
   elements.hourly.open = false;
 
-  const weatherUrl = new URL('https://api.open-meteo.com/v1/forecast');
-  weatherUrl.search = new URLSearchParams({
-    latitude: park.lat, longitude: park.lon,
-    hourly: 'temperature_2m,precipitation_probability,wind_speed_10m',
-    timezone, forecast_days: 2
-  });
   let rows;
   let forecast = [];
-  const weatherRequest = json(weatherUrl, signal).then(payload => {
-    rows = weatherRows(payload.hourly);
+  const weatherRequest = loadWeather([park], signal).then(([forecastRows]) => {
+    rows = forecastRows;
     if (!controller.signal.aborted) showWeather(rows, forecast);
   }).catch(() => {
     if (controller.signal.aborted) return;
@@ -389,9 +526,9 @@ async function selectPark(park) {
     elements['retry-weather'].hidden = false;
   });
 
-  const crowdRequest = park.crowdArea && json('/api/crowd?park=' + encodeURIComponent(park.id), signal).then(data => {
+  const crowdRequest = park.crowdArea && loadCrowd(park, signal).then(data => {
     if (controller.signal.aborted) return;
-    forecast = data.forecast;
+    forecast = data.forecast ?? [];
     elements['crowd-status'].textContent = data.level
       ? '현재 혼잡도 ' + data.level + (data.updatedAt ? ' · ' + data.updatedAt.slice(11, 16) + ' 기준' : '')
       : '현재 혼잡도 정보 없음';
@@ -417,6 +554,20 @@ elements['crowd-filter'].addEventListener('click', event => {
   updateParks();
 });
 elements['use-location'].addEventListener('click', useCurrentLocation);
+elements['compare-toggle'].addEventListener('click', () => {
+  const open = elements.comparison.hidden;
+  elements.comparison.hidden = !open;
+  elements['compare-toggle'].setAttribute('aria-expanded', String(open));
+  elements['compare-toggle'].textContent = open ? '1시간 비교 닫기' : '지금부터 1시간 보기';
+  if (open) refreshComparison();
+  else comparisonRequest?.abort();
+});
+elements['favorite-park'].addEventListener('click', toggleFavorite);
+elements['favorites-filter'].addEventListener('click', () => {
+  const button = elements['favorites-filter'];
+  button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+  updateParks();
+});
 mobileLayout.addEventListener('change', refreshMap);
 elements['pick-map'].addEventListener('click', () => {
   locationRequest++;
@@ -432,6 +583,8 @@ Promise.all([json('/data/parks.json', AbortSignal.timeout(6000)), neighborhoodRe
   parkData = parks;
   elements['crowd-filter'].disabled = false;
   elements['use-location'].disabled = false;
+  elements['compare-toggle'].disabled = false;
+  elements['favorites-filter'].disabled = false;
   if (neighborhoods?.length) {
     setupNeighborhoods(neighborhoods);
   } else {
