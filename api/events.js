@@ -25,6 +25,8 @@ function normalizeEvents(rows, today) {
     const title = row.TITLE?.trim();
     const place = row.PLACE?.trim();
     if (!start || !end || end < today || end < start || !title || !place) continue;
+    // A mistyped end year can otherwise keep an expired event in every future search.
+    if (Number(end.slice(0, 4)) - Number(start.slice(0, 4)) > 10) continue;
     const lat = Number(row.LAT);
     const lon = Number(row.LOT);
     const hasLocation = lat >= 37.4 && lat <= 37.72 && lon >= 126.75 && lon <= 127.2;
