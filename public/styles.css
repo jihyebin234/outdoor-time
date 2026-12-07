@@ -98,6 +98,7 @@ h1 { font-size: clamp(1.55rem, 3.4vw, 2.32rem); line-height: 1.2; letter-spacing
 .section-title { display: flex; align-items: baseline; gap: 12px; margin: 16px 0 9px; }
 .section-title h3 { font-size: 1.18rem; }
 .section-title span, #weather-status { color: var(--muted); font-size: .875rem; }
+#weather-status { margin-bottom: 8px; }
 #weather-status:empty { display: none; }
 .recommendations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .time-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 15px; min-width: 0; }
@@ -107,6 +108,7 @@ h1 { font-size: clamp(1.55rem, 3.4vw, 2.32rem); line-height: 1.2; letter-spacing
 .time-metrics dt { font-size: .8125rem; color: var(--muted); }
 .time-metrics dd { font-size: 1rem; font-weight: 750; overflow-wrap: anywhere; }
 .forecast { font-size: .875rem; font-weight: 700; color: var(--green); }
+.weather-limit { margin-bottom: 4px; font-size: .875rem; font-weight: 700; color: #82451e; }
 .retry { margin-top: 8px; border: 1px solid var(--green); background: var(--white); color: var(--green); padding: 8px 12px; min-height: 44px; border-radius: 8px; }
 details { margin-top: 15px; font-size: .875rem; }
 summary { width: fit-content; font-weight: 750; color: var(--green); }

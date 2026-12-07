@@ -7,7 +7,7 @@ const elements = Object.fromEntries([
   'district', 'neighborhood', 'use-location', 'pick-map', 'location-status',
   'park-list', 'park-list-status', 'crowd-filter', 'recommendation-link',
   'map', 'map-status', 'map-legend', 'details',
-  'park-name', 'park-address', 'crowd-status', 'weather-status', 'retry-weather',
+  'park-name', 'park-address', 'crowd-status', 'visit-time-title', 'weather-status', 'retry-weather',
   'recommendations', 'hourly', 'hourly-rows'
 ].map(id => [id, document.getElementById(id)]));
 
@@ -308,11 +308,19 @@ function timeText(time, range = false) {
 }
 
 function showWeather(rows, forecast) {
-  const recommendations = recommendTimes(rows, forecast);
+  const now = seoulNow();
+  const recommendations = recommendTimes(rows, forecast, now);
+  const isReference = recommendations.length === 0;
+  const shownTimes = isReference ? recommendTimes(rows, forecast, now, { includeOutsideLimits: true }) : recommendations;
   const knownForecast = new Map(forecast.map(item => [item.time, item.level]));
-  elements.recommendations.replaceChildren(...recommendations.map((row, index) => {
+  const referenceOnly = isReference && shownTimes.length > 0;
+  elements['visit-time-title'].textContent = referenceOnly ? '참고 시간대' : '추천 방문 시간';
+  const shortcut = elements['recommendation-link'];
+  shortcut.textContent = referenceOnly ? '참고 시간 보기' : '추천 시간 보기';
+  shortcut.setAttribute('aria-label', selectedPark.name + ' ' + shortcut.textContent);
+  elements.recommendations.replaceChildren(...shownTimes.map((row, index) => {
     const card = element('article', '', 'time-card');
-    if (index === 0) card.classList.add('time-card-best');
+    if (!isReference && index === 0) card.classList.add('time-card-best');
     const metrics = element('dl', '', 'time-metrics');
     for (const [label, value] of [
       ['기온', row.temperature + '°C'],
@@ -323,16 +331,15 @@ function showWeather(rows, forecast) {
       metric.append(element('dt', label), element('dd', value));
       metrics.append(metric);
     }
-    card.append(
-      element('h4', timeText(row.time, true)),
-      metrics,
-      element('p', row.level ? '혼잡도 전망 · ' + row.level : '날씨 기준 추천', 'forecast')
-    );
+    card.append(element('h4', timeText(row.time, true)), metrics);
+    if (isReference) card.append(element('p', row.missedConditions.join(', '), 'weather-limit'));
+    card.append(element('p', row.level ? '혼잡도 전망 · ' + row.level
+      : isReference ? '혼잡도 전망 정보 없음' : '날씨 기준 추천', 'forecast'));
     return card;
   }));
-  elements['weather-status'].textContent = recommendations.length
-    ? ''
-    : '조건에 맞는 추천 시간대가 없어요. 시간대별 예보를 확인해 보세요.';
+  elements['weather-status'].textContent = recommendations.length ? ''
+    : shownTimes.length ? '추천 조건을 모두 충족하는 시간이 없어 비교용 예보를 표시해요.'
+      : '오늘과 내일 중 비교할 수 있는 시간대별 예보가 없어요.';
   elements['hourly-rows'].replaceChildren(...rows.map(row => {
     const tr = element('tr');
     for (const value of [
@@ -353,10 +360,12 @@ async function selectPark(park) {
   markSelection();
   elements.details.hidden = false;
   elements['recommendation-link'].hidden = false;
+  elements['recommendation-link'].textContent = '추천 시간 보기';
   elements['recommendation-link'].setAttribute('aria-label', park.name + ' 추천 시간 보기');
   elements['park-name'].textContent = park.name;
   elements['park-address'].textContent = park.address;
   elements['crowd-status'].textContent = park.crowdArea ? '혼잡도를 확인 중이에요.' : '혼잡도 정보 없음';
+  elements['visit-time-title'].textContent = '추천 방문 시간';
   elements['weather-status'].textContent = '시간대별 날씨를 불러오는 중이에요.';
   elements['retry-weather'].hidden = true;
   elements.recommendations.replaceChildren();

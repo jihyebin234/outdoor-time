@@ -31,19 +31,28 @@ export function weatherRows(hourly) {
     && [row.temperature, row.rain, row.wind].every(Number.isFinite));
 }
 
-export function recommendTimes(rows, forecast = [], now = seoulNow()) {
+function missedConditions({ temperature, rain, wind }) {
+  const reasons = [];
+  if (temperature < rules.minTemp) reasons.push('기온 ' + rules.minTemp + '°C 미만');
+  if (temperature > rules.maxTemp) reasons.push('기온 ' + rules.maxTemp + '°C 초과');
+  if (rain > rules.maxRain) reasons.push('강수확률 ' + rules.maxRain + '% 초과');
+  if (wind > rules.maxWind) reasons.push('풍속 ' + rules.maxWind + ' km/h 초과');
+  return reasons;
+}
+
+export function recommendTimes(rows, forecast = [], now = seoulNow(), { includeOutsideLimits = false } = {}) {
   const forecastByTime = new Map(forecast.map(item => [item.time, item.level]));
   const buckets = new Map();
-  const candidates = rows.filter(({ time, temperature, rain, wind }) => {
+  const candidates = rows.filter(({ time }) => {
     const hour = Number(time.slice(11, 13));
-    return time >= now && hour >= 7 && hour < 20
-      && temperature >= rules.minTemp && temperature <= rules.maxTemp
-      && rain <= rules.maxRain && wind <= rules.maxWind;
+    return time >= now && hour >= 7 && hour < 20;
   }).map(row => ({
     ...row,
+    missedConditions: missedConditions(row),
     weatherScore: Math.abs(row.temperature - 20) * 2 + row.rain * 1.2 + row.wind,
     level: forecastByTime.get(row.time)
-  })).sort((a, b) => a.weatherScore - b.weatherScore || a.time.localeCompare(b.time));
+  })).filter(row => includeOutsideLimits || row.missedConditions.length === 0)
+    .sort((a, b) => a.weatherScore - b.weatherScore || a.time.localeCompare(b.time));
 
   for (const row of candidates) {
     const band = Math.floor(row.weatherScore / 8);
